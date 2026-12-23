@@ -1,0 +1,4 @@
+model,cost,fixed_time,mu,sigma,sequence_loss,trip_loss
+mnl,-0.171,-5.310,,,0.9165,0.9165
+mixl,-0.173,,1.908,0.509,0.9155,0.9154
+panel,-0.149,,2.586,1.154,0.7911,0.9410

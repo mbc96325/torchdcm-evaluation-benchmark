@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "xl.py", line 25, in <module>
+    model.fit(**args,init_coeff=start.copy(),verbose=0)
+  File "<site-packages>/xlogit/mixed_logit.py", line 213, in fit
+    optim_res = _minimize(self._loglik_gradient, betas, args=fargs, method=optim_method, tol=tol['ftol'],
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<site-packages>/xlogit/_optimize.py", line 76, in _minimize
+    return _bfgs(loglik_fn, x, args=args, tol=tol, **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<site-packages>/xlogit/_optimize.py", line 8, in _bfgs
+    Hinv = np.linalg.pinv(np.dot(grad_n.T, grad_n))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<site-packages>/numpy/linalg/_linalg.py", line 2257, in pinv
+    u, s, vt = svd(a, full_matrices=False, hermitian=hermitian)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<site-packages>/numpy/linalg/_linalg.py", line 1841, in svd
+    u, s, vh = gufunc(a, signature=signature)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<site-packages>/numpy/linalg/_linalg.py", line 153, in _raise_linalgerror_svd_nonconvergence
+    raise LinAlgError("SVD did not converge")
+numpy.linalg.LinAlgError: SVD did not converge

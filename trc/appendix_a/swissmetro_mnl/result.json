@@ -1,0 +1,257 @@
+{
+  "schema_version": "1.0",
+  "title": "TorchDCM MultinomialLogit Estimation Report",
+  "covariance_type": "cluster",
+  "confidence_level": 0.95,
+  "sections": {
+    "Model and run information": {
+      "Model family": "MultinomialLogit",
+      "Estimation objective": "Maximum log likelihood",
+      "TorchDCM version": "0.1.2",
+      "PyTorch version": "2.12.1+cu130",
+      "Python version": "3.12.13",
+      "Operating system": "Linux-7.0.0-30-generic-x86_64-with-glibc2.39",
+      "Device": "cpu",
+      "Tensor dtype": "float64",
+      "Optimizer": "torch.optim.LBFGS",
+      "Maximum iterations": 200,
+      "Line search": "strong_wolfe"
+    },
+    "Data summary": {
+      "Individuals": 167,
+      "Choice observations": 500,
+      "Alternative rows": 1500,
+      "Available alternative rows": 1439,
+      "Unavailable alternative rows": 61,
+      "Alternatives": 3,
+      "Minimum choice-set size": 3,
+      "Mean choice-set size": 3.0,
+      "Maximum choice-set size": 3,
+      "Choice-set structure": "Balanced",
+      "Panel data": true,
+      "Weighted estimation": false,
+      "Sum of observation weights": 500.0,
+      "Alternative-level variables": [
+        "time",
+        "cost"
+      ],
+      "Observation-level variables": []
+    },
+    "Model specification": {
+      "Utility functions": {
+        "TRAIN": "ASC_TRAIN + B_TIME * time + B_COST * cost",
+        "SM": "B_TIME * time + B_COST * cost",
+        "CAR": "ASC_CAR + B_TIME * time + B_COST * cost"
+      },
+      "Utility alternatives": [
+        "TRAIN",
+        "SM",
+        "CAR"
+      ],
+      "Utility parameters": 4,
+      "Estimated utility parameters": 4,
+      "Fixed utility parameters": 0,
+      "Utility starting values": {
+        "ASC_TRAIN": 0.0,
+        "B_TIME": -0.01,
+        "B_COST": -0.1,
+        "ASC_CAR": 0.0
+      }
+    },
+    "Estimation and convergence": {
+      "Status": "Converged",
+      "Termination reason": "Converged (gradient tolerance)",
+      "Optimizer iterations": 25,
+      "Closure evaluations": 29,
+      "Function evaluations": 29,
+      "Internal gradient infinity norm": 9.425972624654833e-08,
+      "Normalized gradient infinity norm": 1.8851945249309666e-10,
+      "Normalized gradient warning threshold": 1e-05,
+      "Gradient tolerance": 1e-07,
+      "Function/step tolerance": 1e-16,
+      "Information-matrix rank": 4,
+      "Information-matrix dimension": 4,
+      "Positive definite": true,
+      "Smallest eigenvalue": 16.67442180511724,
+      "Largest eigenvalue": 121142.29853297486,
+      "Condition number": 7265.157373900503,
+      "Clusters": 167,
+      "Compilation time (s)": 0.0008135493844747543,
+      "Optimization time (s)": 0.014910813421010971,
+      "Inference time (s)": 0.0018096473067998886,
+      "Total time (s)": 0.411411814391613
+    },
+    "Model fit": {
+      "Estimated parameters": 4,
+      "Starting log likelihood": -516.0671663797798,
+      "Log-likelihood improvement": 21.49853621241175,
+      "Null log likelihood": -523.4220444496497,
+      "Final log likelihood": -494.56863016736804,
+      "Likelihood-ratio statistic (null)": 57.70682856456324,
+      "LR degrees of freedom": 4,
+      "LR p-value": 8.79256122146271e-12,
+      "McFadden rho-square": 0.05512456838270818,
+      "Adjusted rho-square": 0.04748255169194038,
+      "AIC": 997.1372603347361,
+      "BIC": 1013.9956927284248
+    },
+    "Inference": {
+      "Covariance estimator": "cluster",
+      "Covariance construction": "Cluster-level sandwich",
+      "Available covariance estimators": [
+        "classic",
+        "robust",
+        "cluster"
+      ],
+      "Confidence level": 0.95,
+      "Reference distribution": "Asymptotic standard normal",
+      "Clusters": 167
+    }
+  },
+  "parameters": [
+    {
+      "Group": "Utility coefficients",
+      "Parameter": "ASC_TRAIN",
+      "Start": 0.0,
+      "Estimate": 0.6197634497539576,
+      "Std. error": 0.19581883703487415,
+      "z-value": 3.164983814318034,
+      "p-value": 0.0015509157831062432,
+      "H₀ value": 0.0,
+      "CI lower": 0.23596558167108622,
+      "CI upper": 1.003561317836829,
+      "Status": "Estimated"
+    },
+    {
+      "Group": "Utility coefficients",
+      "Parameter": "B_TIME",
+      "Start": -0.01,
+      "Estimate": -0.031336122609796346,
+      "Std. error": 0.005120618563918325,
+      "z-value": -6.11959711871563,
+      "p-value": 9.381224001572836e-10,
+      "H₀ value": 0.0,
+      "CI lower": -0.041372350573643475,
+      "CI upper": -0.021299894645949217,
+      "Status": "Estimated"
+    },
+    {
+      "Group": "Utility coefficients",
+      "Parameter": "B_COST",
+      "Start": -0.1,
+      "Estimate": -0.05105309551087635,
+      "Std. error": 0.020153352701650383,
+      "z-value": -2.5332308855337775,
+      "p-value": 0.01130164841790057,
+      "H₀ value": 0.0,
+      "CI lower": -0.09055294097384409,
+      "CI upper": -0.011553250047908609,
+      "Status": "Estimated"
+    },
+    {
+      "Group": "Utility coefficients",
+      "Parameter": "ASC_CAR",
+      "Start": 0.0,
+      "Estimate": 0.7194040468283929,
+      "Std. error": 0.18848514672750522,
+      "z-value": 3.8167678425528258,
+      "p-value": 0.00013521128337905,
+      "H₀ value": 0.0,
+      "CI lower": 0.3499799476217351,
+      "CI upper": 1.0888281460350506,
+      "Status": "Estimated"
+    }
+  ],
+  "alternatives": [
+    {
+      "Alternative": "TRAIN",
+      "Rows": 500,
+      "Available": 488,
+      "Chosen": 187,
+      "Observed share": 0.374
+    },
+    {
+      "Alternative": "SM",
+      "Rows": 500,
+      "Available": 469,
+      "Chosen": 170,
+      "Observed share": 0.34
+    },
+    {
+      "Alternative": "CAR",
+      "Rows": 500,
+      "Available": 482,
+      "Chosen": 143,
+      "Observed share": 0.286
+    }
+  ],
+  "covariance": {
+    "parameter_names": [
+      "ASC_TRAIN",
+      "B_TIME",
+      "B_COST",
+      "ASC_CAR"
+    ],
+    "values": [
+      [
+        0.0383450169376906,
+        -0.0006405411932544982,
+        0.0020200630698644726,
+        0.023886444771887144
+      ],
+      [
+        -0.0006405411932544981,
+        2.6220734477144963e-05,
+        7.871239038664557e-06,
+        -0.0007386433280405151
+      ],
+      [
+        0.0020200630698644735,
+        7.87123903866456e-06,
+        0.0004061576251171188,
+        -0.00026220271745730126
+      ],
+      [
+        0.023886444771887144,
+        -0.0007386433280405155,
+        -0.0002622027174573014,
+        0.03552665053688917
+      ]
+    ]
+  },
+  "correlation": {
+    "parameter_names": [
+      "ASC_TRAIN",
+      "B_TIME",
+      "B_COST",
+      "ASC_CAR"
+    ],
+    "values": [
+      [
+        1.0,
+        -0.6388077423966185,
+        0.5118741013011593,
+        0.6471722929011623
+      ],
+      [
+        -0.6388077423966184,
+        0.9999999999999999,
+        0.07627344628420216,
+        -0.765306181086687
+      ],
+      [
+        0.5118741013011595,
+        0.0762734462842022,
+        1.0,
+        -0.06902600695732158
+      ],
+      [
+        0.6471722929011623,
+        -0.7653061810866875,
+        -0.06902600695732163,
+        1.0
+      ]
+    ]
+  },
+  "warnings": []
+}

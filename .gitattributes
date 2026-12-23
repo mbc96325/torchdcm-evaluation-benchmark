@@ -5,3 +5,7 @@ data/raw/nhts_2022/csv.zip binary
 
 # Solver logs are immutable evidence rather than source text.
 results/intermediate/advanced_full_logs/*.log binary
+
+# Preserve patch context lines and original JSONL output from R.
+trc/torchdcm.patch whitespace=-blank-at-eol,-blank-at-eof
+trc/table14/native/official/apollo_*.jsonl whitespace=-blank-at-eol

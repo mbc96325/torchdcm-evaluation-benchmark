@@ -27,3 +27,4 @@ results/mlogit_dataset_battery_solver_matrix_*.md
 
 # Local Biogeme runtime config.
 biogeme.toml
+/trc-work.*/

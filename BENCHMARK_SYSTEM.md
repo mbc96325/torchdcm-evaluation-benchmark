@@ -1,7 +1,9 @@
 # Benchmark protocol
 
 This document records the conventions shared by the experiments in the
-TorchDCM software paper.
+TorchDCM manuscript for *Transportation Research Part C: Emerging Technologies*.
+The [TRC workflow](trc/README.md) documents the GPU and London experiments
+in Tables 8 and 12–14. The following protocol describes the core experiments.
 
 ## Alignment
 
@@ -39,7 +41,7 @@ input/output are excluded. Compilation performed inside an estimator's fit
 call remains included. Stress cases use a 300-second worker limit. Actual-data
 NL and MixL cases run in fresh child processes.
 
-The advanced-model suite uses the timing boundary documented in Table EC.8.
+The advanced-model suite uses the timing boundary documented in Table C.1.
 Its TorchDCM models are compiled before the timed `fit` call, and the resulting
 JSON records this scope. This exception is applied consistently to the six
 latent-class, six hybrid-choice, and six panel cases.
@@ -50,7 +52,7 @@ full estimation runs.
 
 ## Numerical comparison
 
-The runners retain final log likelihoods and available parameter, covariance,
+The runners record final log likelihoods and available parameter, covariance,
 and probability diagnostics. A completed solution is marked as clearly worse
 when its final log likelihood is below the row best by more than
 
@@ -63,12 +65,19 @@ Such a runtime remains visible but the solution is excluded from consistency.
 means fewer than two comparable solutions remain. `Fail` records an attempted
 run that did not complete successfully. `Timeout` records a worker that
 reaches the 300-second limit or is externally terminated under the same
-constrained run. The JSON retains the raw elapsed time and termination message.
+constrained run. The JSON records the raw elapsed time and termination message.
+
+In Appendix B, `Consistent?` requires all three pairwise maxima to satisfy
+the following limits for both ordered logit and ordered probit. The absolute
+log-likelihood difference must be at most `max(1e-5, 1e-8 * max(abs(loglike)))`.
+The maximum parameter and probability differences must be at most `1e-3` and
+`1e-4`, respectively. In Appendix C, only final log likelihood determines the
+flag. Parameter and prediction differences are separate diagnostics.
 
 ## Output policy
 
 The top-level JSON files in `results/` are the authoritative outputs used by
-the main paper and electronic companion. `results/intermediate/` retains
+Tables 4–7, 9–11, B.1–B.7 and C.2–C.4. `results/intermediate/` contains
 subordinate outputs and solver logs used to assemble them. Reproduction
 commands use a new output suffix so that the committed results remain
 auditable. The JSON files include case dimensions, runtime-policy metadata,

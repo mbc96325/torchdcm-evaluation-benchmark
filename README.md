@@ -2,35 +2,42 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-This repository is the standalone computational archive for the TorchDCM
-software paper, *TorchDCM: A Unified PyTorch-Native Package for Discrete Choice
-Modeling*. The paper is prepared for the *INFORMS Journal on Computing*
-software track.
+This computational archive accompanies *TorchDCM: A Unified PyTorch-Native
+Package for Discrete Choice Modeling*, the manuscript prepared for
+*Transportation Research Part C: Emerging Technologies* (TRC).
 
-This archive contains the TorchDCM source code used in the study, experiment
-drivers for eight estimation packages, all input datasets, the intermediate
-solver outputs retained by the benchmark, and the machine-readable results
-used to prepare the paper's tables.
+The study compares eight estimation packages and examines how repeated trips
+affect forecasts of changes in public transport and driving shares in London.
+The results below use the table and appendix numbers in the TRC manuscript.
 
-The `torchdcm/` directory is a clean snapshot of TorchDCM 0.1.2 at Git commit
-`86bd009795b86f4589403c34c988161d02eb94cc`. The snapshot is installed directly
-from this repository. Reproducing the paper therefore does not require a
-second Git checkout or a TorchDCM download from PyPI. Later package development
-continues in the [TorchDCM repository](https://github.com/mbc96325/torchdcm).
-See [TORCHDCM_SNAPSHOT.md](TORCHDCM_SNAPSHOT.md) for provenance.
+| TRC results | Data and estimates | Reproduction |
+| --- | --- | --- |
+| [Table 8](trc/tables/table8.csv) | 11 GPU comparisons against Torch-Choice and xlogit | `bash trc/run.sh gpu` |
+| [Table 12](trc/tables/table12.csv) | London estimates and prediction on held-out households | `bash trc/run.sh london` |
+| [Table 13](trc/tables/table13.csv) | Fare and travel time scenarios with 199 household bootstrap samples | `bash trc/run.sh london` |
+| [Table 14](trc/tables/table14.csv) | Time per refit and three predictions on ten matched samples | `bash trc/run.sh table14` |
+| [Appendix A](trc/appendix_a/) | Swissmetro-like estimation report | `bash trc/run.sh report` |
+
+See the [full table map](#experiment-to-output-mapping) and
+[TRC reproduction instructions](trc/README.md). To check the four CSV tables
+without fitting models, install NumPy and run `(cd trc && python tables.py --check)`.
+
+The original experiments use the [TorchDCM 0.1.2 snapshot](TORCHDCM_SNAPSHOT.md).
+The TRC runner applies a [four-file patch](trc/torchdcm.patch) to a temporary
+copy for the additional experiments. Both implementations are available here.
+The [active TorchDCM repository](https://github.com/mbc96325/torchdcm)
+hosts subsequent package development.
 
 ## Citation
 
-The journal DOI and computational-archive DOI have not yet been assigned.
-Until they are available, cite the manuscript and this fixed computational
-archive as follows:
+For the manuscript and archive, use the following citation.
 
 ```bibtex
 @misc{mo2026torchdcm,
   author = {Mo, Baichuan and You, Zhengzhong Ricky and Chen, Xiqun Michael and Li, Ruimin},
   title = {{TorchDCM: A Unified PyTorch-Native Package for Discrete Choice Modeling}},
   year = {2026},
-  note = {Software paper manuscript and computational archive},
+  note = {Manuscript prepared for Transportation Research Part C: Emerging Technologies and computational archive},
   url = {https://github.com/mbc96325/torchdcm-evaluation-benchmark}
 }
 ```
@@ -60,42 +67,25 @@ purposes and should be linked separately.
 
 ## Scope
 
-### What is reproduced
+Tables 1 and 2 compare software capabilities and MNL interfaces. Table 3
+describes the [18 public datasets](data/dataset_index.csv). Figures 1–8
+illustrate the package architecture and model interfaces.
 
-The repository reproduces the numerical experiments reported in the paper:
+The core runners cover Tables 4–7 and 9–11 and Appendices B and C.
+The [TRC extension](trc/README.md) covers Table 8, Tables 12–14 and Appendix A.
+All experiments use the data in this repository or generate their synthetic
+inputs. The manuscript includes Appendices A–C in the same PDF.
 
-- synthetic MNL, NL, and MixL full-estimation experiments;
-- real-data MNL, NL, and MixL comparisons;
-- TorchDCM CPU--CUDA experiments;
-- ordered-logit and ordered-probit validation; and
-- latent-class, hybrid-choice, and panel validation.
-
-Torch-Choice 1.0.7 is included in every aligned MNL and NL comparison reported
-in Tables 3, 4, 7, and 8. The MixL comparisons retain the packages with a
-documented MixL estimation interface.
-
-These experiments produce the results behind Tables 3--9 in the main paper
-and Tables EC.1--EC.11 in the electronic companion. All 18 empirical datasets,
-including the original LPMC files and the NHTS public-use CSV archive, are
-committed to ordinary Git. No Git LFS checkout or external data download is
-required after cloning.
-
-### What is not reproduced directly
-
-- Table 1 summarizes documented package capabilities rather than an executed
-  numerical experiment.
-- Table 2 reports dataset dimensions from the committed data and metadata.
-- Figure 1, the code listings, and the estimation-report illustration explain
-  the package architecture and public interface rather than benchmark outputs.
-- The formatted manuscript and electronic companion are maintained in the
-  separate manuscript repository. This archive retains the JSON evidence from
-  which their numerical tables were prepared.
+The [original archive](https://github.com/mbc96325/torchdcm-evaluation-benchmark/tree/cae82d926f67d15a3aa6bbb29e0aa433b96405a0)
+remains available at its original commit. Historical output filenames have
+been kept so existing scripts continue to work.
 
 ## Repository layout
 
 ```text
 .
 ├── torchdcm/                 # TorchDCM 0.1.2 source snapshot
+├── trc/                      # GPU comparisons, London scenarios and Appendix A
 ├── experiments/              # Python experiment drivers
 │   ├── apollo/R/             # Apollo adapters
 │   └── mlogit/R/             # mlogit and gmnl adapters
@@ -105,8 +95,8 @@ required after cloning.
 │   ├── large/                # Optional processed-data instructions
 │   └── dataset_index.csv     # Dataset-to-storage index
 ├── results/
-│   ├── intermediate/         # Retained subordinate outputs and solver logs
-│   └── *.json                # Authoritative paper-table results
+│   ├── intermediate/         # Archived subordinate outputs and solver logs
+│   └── *.json                # Core benchmark results
 ├── scripts/                  # Large-data preparation utilities
 ├── tests/                    # Artifact and numerical parity checks
 ├── run_exp.py                # Root experiment selector
@@ -143,9 +133,11 @@ cross-software replication also requires an R installation and the four R
 packages listed above. CUDA experiments require a CUDA-capable NVIDIA GPU and
 a compatible PyTorch build.
 
-The paper's CPU experiments ran on an AMD Ryzen 9 9950X3D. Each estimator and
+The core CPU experiments ran on an AMD Ryzen 9 9950X3D. Each estimator and
 its child processes used one logical CPU. Device experiments used one logical
-CPU or an NVIDIA GeForce RTX 5090 with 32 GB of memory.
+CPU or an NVIDIA GeForce RTX 5090 with 32 GB of memory. Table 14 allows up to
+eight CPU cores. For CuPy, CUDA, R and report requirements, see the
+[TRC setup](trc/README.md).
 
 ## Quick start
 
@@ -193,13 +185,13 @@ The printed package path should point into this repository.
 
 ## Reproduction workflow
 
-Run an experiment by its stable identifier:
+For the core experiments, run the stable identifier from the repository root.
 
 ```bash
 python run_exp.py synthetic-mnl
 ```
 
-Use `python run_exp.py --list` to display all identifiers and corresponding
+Use `python run_exp.py --list` to display the core identifiers and corresponding
 archived outputs. Use `--dry-run` to inspect a resolved command without
 starting estimation:
 
@@ -211,12 +203,9 @@ Arguments not consumed by `run_exp.py` are passed to the selected experiment
 driver. Direct execution of the scripts in `experiments/` remains available
 for custom profiles.
 
-The standard workflow is:
-
-1. install Python and, where needed, R dependencies;
-2. select an experiment with `run_exp.py`;
-3. retain the newly generated `*_reproduction` output; and
-4. compare it with the corresponding archived JSON file.
+For the TRC experiments, run `bash trc/run.sh check` to audit the archived
+results on CPU. Each runner in [trc/README.md](trc/README.md) works in a new
+directory. The full Table 14 workload requires additional resources.
 
 Runtime values depend on hardware and software versions. Final log likelihoods,
 case dimensions, backend status, and consistency diagnostics are stored in
@@ -226,18 +215,24 @@ each JSON output.
 
 | Identifier | Paper experiment | Paper table or figure | Archived result |
 | --- | --- | --- | --- |
-| `synthetic-mnl` | Synthetic controlled MNL | Table 3 | [`synthetic_mnl_single_core.json`](results/synthetic_mnl_single_core.json) |
-| `synthetic-nl` | Synthetic controlled NL | Table 4 | [`generated_choice_battery_table4_nl.json`](results/generated_choice_battery_table4_nl.json) |
-| `synthetic-mixl` | Synthetic controlled MixL | Table 5 | [`generated_choice_battery_table4_mixl.json`](results/generated_choice_battery_table4_mixl.json) |
-| `real-mnl` | Real-data MNL | Table 7 | [`solver_attempt_matrix_mnl_single_core.json`](results/solver_attempt_matrix_mnl_single_core.json) |
-| `real-nl` | Real-data NL | Table 8 | [`nested_real_battery_single_core.json`](results/nested_real_battery_single_core.json) |
-| `real-mixl` | Real-data MixL | Table 9 | [`mixed_real_battery_apollo.json`](results/mixed_real_battery_apollo.json) |
-| `cpu-cuda` | TorchDCM CPU--CUDA scaling | Table 6 | [`torch_device_stress_battery.json`](results/torch_device_stress_battery.json) |
-| `ordered-synthetic-logit` | Synthetic ordered logit | Table EC.1 | [`ordered_logit_synthetic_threeway_single_core.json`](results/ordered_logit_synthetic_threeway_single_core.json) |
-| `ordered-synthetic-probit` | Synthetic ordered probit | Table EC.1 | [`ordered_probit_synthetic_threeway_single_core.json`](results/ordered_probit_synthetic_threeway_single_core.json) |
-| `ordered-real-logit` | Real-data ordered logit | Tables EC.2--EC.7 | [`ordered_logit_real_threeway_single_core.json`](results/ordered_logit_real_threeway_single_core.json) |
-| `ordered-real-probit` | Real-data ordered probit | Tables EC.2--EC.7 | [`ordered_probit_real_threeway_single_core.json`](results/ordered_probit_real_threeway_single_core.json) |
-| `advanced` | Latent class, hybrid choice, and panel | Tables EC.9--EC.11 | [`advanced_full_estimation.json`](results/advanced_full_estimation.json) |
+| `synthetic-mnl` | Synthetic controlled MNL | Table 4 | [`synthetic_mnl_single_core.json`](results/synthetic_mnl_single_core.json) |
+| `synthetic-nl` | Synthetic controlled NL | Table 5 | [`generated_choice_battery_table4_nl.json`](results/generated_choice_battery_table4_nl.json) |
+| `synthetic-mixl` | Synthetic controlled MixL | Table 6 | [`generated_choice_battery_table4_mixl.json`](results/generated_choice_battery_table4_mixl.json) |
+| `cpu-cuda` | TorchDCM CPU--CUDA scaling | Table 7 | [`torch_device_stress_battery.json`](results/torch_device_stress_battery.json) |
+| `bash trc/run.sh gpu` | Matched GPU comparisons | Table 8 | [GPU runs](trc/results/) |
+| `real-mnl` | Real-data MNL | Table 9 | [`solver_attempt_matrix_mnl_single_core.json`](results/solver_attempt_matrix_mnl_single_core.json) |
+| `real-nl` | Real-data NL | Table 10 | [`nested_real_battery_single_core.json`](results/nested_real_battery_single_core.json) |
+| `real-mixl` | Real-data MixL | Table 11 | [`mixed_real_battery_apollo.json`](results/mixed_real_battery_apollo.json) |
+| `bash trc/run.sh london` | London prediction and policy scenarios | Tables 12–13 | [London fits](trc/results/) |
+| `bash trc/run.sh table14` | Standard estimation and prediction calls | Table 14 | [Timings and failures](trc/table14/native/official/) |
+| `bash trc/run.sh report` | Report export and rendering | Figures A.1–A.2 | [Report](trc/appendix_a/swissmetro_mnl/result.json) |
+| `ordered-synthetic-logit` | Synthetic ordered logit | Table B.1 | [`ordered_logit_synthetic_threeway_single_core.json`](results/ordered_logit_synthetic_threeway_single_core.json) |
+| `ordered-synthetic-probit` | Synthetic ordered probit | Table B.1 | [`ordered_probit_synthetic_threeway_single_core.json`](results/ordered_probit_synthetic_threeway_single_core.json) |
+| `ordered-real-logit` | Real-data ordered logit | Tables B.2–B.7 | [`ordered_logit_real_threeway_single_core.json`](results/ordered_logit_real_threeway_single_core.json) |
+| `ordered-real-probit` | Real-data ordered probit | Tables B.2–B.7 | [`ordered_probit_real_threeway_single_core.json`](results/ordered_probit_real_threeway_single_core.json) |
+| `advanced` | Latent class, hybrid choice, and panel | Tables C.2–C.4 | [`advanced_full_estimation.json`](results/advanced_full_estimation.json) |
+
+Table C.1 describes the [advanced-model protocol](BENCHMARK_SYSTEM.md). The `advanced` runner produces Tables C.2–C.4.
 
 Run the ordered-model summarizer after reproducing those cases:
 
@@ -265,27 +260,31 @@ It does not contact the network. NHTS rows are read directly from the committed
 
 ## Generating and checking paper outputs
 
-Each root command writes a new result with a `_reproduction` suffix and leaves
+Each `run_exp.py` command writes a new result with a `_reproduction` suffix and leaves
 the archived paper result unchanged. Compare the new JSON with the file named
-in the mapping table. The principal checks are:
+in the mapping table. Check the following quantities.
 
-1. the same case dimensions and model specification;
-2. successful completion or the same documented timeout status;
+1. the same case dimensions and model specification.
+2. successful completion or the same documented timeout status.
 3. final log likelihood within the rule in
-   [BENCHMARK_SYSTEM.md](BENCHMARK_SYSTEM.md); and
+   [BENCHMARK_SYSTEM.md](BENCHMARK_SYSTEM.md).
 4. similar runtime ordering, allowing for hardware and software differences.
 
-The top-level JSON files in `results/` are the direct sources for the numerical
-tables. `results/intermediate/` contains the subordinate package outputs and
+The top-level JSON files in `results/` supply the core tables. The additional
+TRC results are in `trc/`. `results/intermediate/` contains the subordinate package outputs and
 logs used to assemble them. The manuscript repository applies the journal's
 table formatting to these values and is not required to rerun estimation.
-For the actual-data tables, Table 2 counts free parameters in the aligned MNL
-specification. Tables 8 and 9 instead count model-specific utility or mean
+For the actual-data tables, Table 3 counts free parameters in the aligned MNL
+specification. Tables 10 and 11 instead count model-specific utility or mean
 coefficients and report NL dissimilarities or MixL random scales separately.
 
 ## Timing and numerical protocol
 
-All cross-estimator CPU runners enforce one logical CPU by controlling process
+[Tables 8 and 14](trc/README.md) use distinct timing boundaries. Table 8
+covers GPU estimation without covariance. Table 14 covers a refit and three
+predictions through each package’s standard interfaces.
+
+The core cross-estimator CPU runners enforce one logical CPU by controlling process
 affinity and the OpenMP, BLAS, NumExpr, and PyTorch thread counts. Apollo uses
 `nCores=1`. Torch-Choice uses the same float64 precision, single-thread PyTorch
 policy, and untimed MNL forward/backward warm-up as TorchDCM. Reported runtime
@@ -294,7 +293,7 @@ loading or generation, aligned-design construction, process startup, and file
 input/output. The advanced-model suite uses its separately recorded boundary:
 TorchDCM case-specific compilation occurs before the timed fit. Stress workers
 have a 300-second limit. A reported `Timeout` includes a worker that reaches
-that limit or is externally terminated under the same constrained run; the
+that limit or is externally terminated under the same constrained run. The
 raw termination message and elapsed time remain in JSON.
 
 Within a case, estimators receive aligned data, utility specifications,
@@ -305,7 +304,7 @@ failed runs, and final-log-likelihood consistency are in
 
 ## Approximate wall-clock times
 
-The following planning values summarize the archived run on the paper
+The following planning values summarize the core experiments on the paper
 hardware. They include sequential estimator work and recorded timeouts, rounded
 to practical intervals. Environment setup and scheduler overhead can add time.
 
@@ -322,7 +321,7 @@ to practical intervals. Environment setup and scheduler overhead can add time.
 | each real-data ordered experiment | 7 minutes |
 | `advanced` | 15 minutes |
 
-A complete sequential rerun should therefore reserve roughly six hours on
+A sequential rerun of the core experiments alone should therefore reserve roughly six hours on
 comparable hardware. Users interested only in checking a reported table can run
 the corresponding identifier or inspect the committed result without rerunning
 the remaining experiments.
@@ -346,8 +345,8 @@ the stress and simulation-based cases can require many hours.
 
 ## Cross-machine reproducibility
 
-Numerical agreement should be assessed with the final-log-likelihood rule in
-`BENCHMARK_SYSTEM.md`, not by expecting byte-identical JSON files. Runtime
+Assess numerical consistency for the core likelihood comparisons with the final-log-likelihood rule in
+`BENCHMARK_SYSTEM.md`. Appendix B also checks parameters and probabilities. Runtime
 comparisons should use the same thread policy and avoid concurrent heavy jobs.
 CPU model, GPU model, BLAS implementation, package versions, and compiler
 state can change wall-clock time.
@@ -358,13 +357,13 @@ state can change wall-clock time.
   `jsonlite` with the command in [Quick start](#quick-start), then rerun the
   affected identifier.
 - **CUDA is not detected.** Install a CUDA-enabled PyTorch build compatible
-  with the local driver. All non-device experiments can still run on CPU.
-- **A runtime differs from the paper.** Confirm single-thread execution and
+  with the local driver. Use the core CPU runners or the TRC archive checks on a CPU.
+- **A runtime differs from the paper.** Check the table-specific thread settings and
   avoid concurrent heavy jobs. Compare final log likelihoods before interpreting
   timing differences.
 - **A stress case reaches 300 seconds.** This is an expected benchmark outcome,
   not an archive failure. The JSON records `Timeout` explicitly.
-- **A result file already exists.** Reproduction commands use a
+- **A result file already exists.** Core reproduction commands use a
   `_reproduction` suffix so that the committed paper evidence is not
   overwritten.
 
@@ -373,7 +372,7 @@ state can change wall-clock time.
 The TorchDCM source snapshot, original benchmark software, documentation, and
 generated results are released under the [MIT License](LICENSE), with
 copyright held by Baichuan Mo. Third-party datasets and external dependencies
-retain their upstream terms. See
+remain subject to their upstream terms. See
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Ongoing development
@@ -388,5 +387,5 @@ should preserve the source snapshot and authoritative results.
 
 Use the issue trackers for the corresponding scope:
 
-- [benchmark and reproduction issues](https://github.com/mbc96325/torchdcm-evaluation-benchmark/issues);
+- [benchmark and reproduction issues](https://github.com/mbc96325/torchdcm-evaluation-benchmark/issues).
 - [TorchDCM package issues](https://github.com/mbc96325/torchdcm/issues).

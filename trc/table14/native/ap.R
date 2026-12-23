@@ -1,0 +1,74 @@
+suppressPackageStartupMessages(library(apollo))
+library(jsonlite)
+args=commandArgs(TRUE)
+fam=args[1]
+apollo_initialise()
+mix=fam!="mnl"
+panel=fam=="panel"
+root="../.."
+trip=read.csv(file.path(root,'trips.csv'))
+w=as.matrix(read.csv(file.path(root,'weights.csv'),header=FALSE))
+start=scan(file.path(root,paste0("start_",fam,".csv")),quiet=TRUE)
+apollo_beta=setNames(start,c('btime','bcost','acycle','apt','adrive','sigma')[seq_along(start)])
+apollo_fixed=c()
+apollo_control=list(modelName=paste0('London_',fam),modelDescr='London passenger mode choice',indivID='pid',nCores=8,mixing=mix)
+if(mix){
+ apollo_randCoeff=function(apollo_beta,apollo_inputs){
+    randcoeff=list()
+    randcoeff[["bt"]]=-exp(btime+sigma*z)
+    return(randcoeff)
+ }
+}
+apollo_probabilities=function(apollo_beta,apollo_inputs,functionality="estimate"){
+ apollo_attach(apollo_beta,apollo_inputs)
+ on.exit(apollo_detach(apollo_beta,apollo_inputs))
+ P=list()
+ if(!apollo_inputs$apollo_control$mixing) bt=btime
+ V=list()
+ V[["walk"]]=bt*walk_time
+ V[["cycle"]]=acycle+bt*cycle_time
+ V[["pt"]]=apt+bt*pt_time+bcost*pt_cost
+ V[["drive"]]=adrive+bt*drive_time+bcost*drive_cost
+ mnl_settings=list(alternatives=c(walk=0,cycle=1,pt=2,drive=3),avail=1,choiceVar=choice,V=V)
+ P[["model"]]=apollo_mnl(mnl_settings,functionality)
+ if(apollo_inputs$apollo_control$panelData) P=apollo_panelProd(P,apollo_inputs,functionality)
+ if(apollo_inputs$apollo_control$mixing) P=apollo_avgInterDraws(P,apollo_inputs,functionality)
+ P=apollo_prepareProb(P,apollo_inputs,functionality)
+ return(P)
+}
+inputs=function(d,k){
+ d$pid=if(panel)d$person_id+1L else seq_len(nrow(d))
+ if(mix){
+  zz=scan(file.path(root,paste0('z',k,'.csv')),quiet=TRUE)
+  usernodes<<-list(z=matrix(pnorm(zz),nrow=length(unique(d$pid)),ncol=k,byrow=TRUE))
+  draws=list(interDrawsType='usernodes',interNDraws=k,interUnifDraws=c(),interNormDraws=c('z'),intraDrawsType='halton',intraNDraws=0,intraUnifDraws=c(),intraNormDraws=c())
+  return(apollo_validateInputs(apollo_beta,apollo_fixed,d,apollo_control,apollo_draws=draws,apollo_randCoeff=apollo_randCoeff,recycle=FALSE,silent=TRUE))
+ }
+ return(apollo_validateInputs(apollo_beta,apollo_fixed,d,apollo_control,recycle=FALSE,silent=TRUE))
+}
+forecast_data=list(trip,trip,trip)
+forecast_data[[2]]$pt_cost=trip$pt_cost*.9
+forecast_data[[3]]$pt_time=trip$pt_time-.1*trip$iv
+pred_inputs=lapply(forecast_data,inputs,128)
+clock=function()proc.time()[['elapsed']]
+for(i in as.integer(args[2]):as.integer(args[3])){
+ idx=rep(seq_len(nrow(trip)),w[trip$h+1,i])
+ database=trip[idx,]
+ database$person_id=database$person_id*100+sequence(w[trip$h+1,i][w[trip$h+1,i]>0])-1
+ database=database[order(database$person_id),]
+ database$obs_id=seq_len(nrow(database))-1
+ rownames(database)=NULL
+ apollo_inputs=inputs(database,64)
+ st=clock()
+ model=apollo_estimate(apollo_beta,apollo_fixed,apollo_probabilities,apollo_inputs,estimate_settings=list(writeIter=FALSE,printLevel=0))
+ ft=clock()-st
+ st=clock()
+ shares=t(vapply(pred_inputs,function(a){
+    pr=apollo_prediction(model,apollo_probabilities,a)
+    colMeans(pr[,c('walk','cycle','pt','drive')])
+ },numeric(4)))
+ pt=clock()-st
+ row=list(replicate=i,parameters=unname(model$estimate),estimation_seconds=ft,prediction_seconds=pt,shares=shares,converged=model$successfulEstimation,loss=-as.numeric(model$maximum)/nrow(database),n=nrow(database),code=model$code)
+ cat(toJSON(row,auto_unbox=TRUE,digits=16),'\n',file=paste0('apollo_',fam,'.jsonl'),append=TRUE)
+ cat("DONE",fam,i,ft,pt,model$maximum,model$code,"\n")
+}

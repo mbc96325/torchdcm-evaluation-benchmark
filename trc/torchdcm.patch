@@ -1,0 +1,343 @@
+diff --git a/torchdcm/data/choice_dataset.py b/torchdcm/data/choice_dataset.py
+index 6aff7fb..bc74b8e 100644
+--- a/torchdcm/data/choice_dataset.py
++++ b/torchdcm/data/choice_dataset.py
+@@ -82,6 +82,8 @@ class ChoiceDataset:
+     def to(self, device: str | torch.device | None = None, dtype: torch.dtype | None = None) -> "ChoiceDataset":
+         dtype = dtype or self.dtype
+         device = torch.device(device or self.device)
++        if device.type == "cuda" and device.index is None and self.device.type == "cuda":
++            device = torch.device("cuda", torch.cuda.current_device())
+         if device == self.device and dtype == self.dtype:
+             return self
+         return ChoiceDataset(
+diff --git a/torchdcm/models/mixed_logit.py b/torchdcm/models/mixed_logit.py
+index aa379c3..6d20d65 100644
+--- a/torchdcm/models/mixed_logit.py
++++ b/torchdcm/models/mixed_logit.py
+@@ -1,6 +1,7 @@
+ from __future__ import annotations
+ 
+ from dataclasses import dataclass
++from weakref import ref
+ from time import perf_counter
+ from typing import Literal
+ 
+@@ -98,6 +99,7 @@ class MixedLogit:
+         self.line_search_fn = line_search_fn
+         self.sigma_min = sigma_min
+         self.correlated = correlated
++        self._cache_sources = {}
+         self._compiled_cache: dict[int, CompiledMixedUtility] = {}
+ 
+     @classmethod
+@@ -112,7 +114,7 @@ class MixedLogit:
+     def compile(self, data: ChoiceDataset) -> CompiledMixedUtility:
+         data = data.to(device=self.device, dtype=self.dtype)
+         cache_key = id(data)
+-        if cache_key in self._compiled_cache:
++        if cache_key in self._compiled_cache and self._cache_sources[cache_key]() is data:
+             return self._compiled_cache[cache_key]
+ 
+         # Reuse the deterministic MNL compiler so parameter ordering, fixed
+@@ -184,6 +186,7 @@ class MixedLogit:
+             draws=draws,
+             choice_set_width=compiled_mnl.choice_set_width,
+         )
++        self._cache_sources[cache_key] = ref(data)
+         self._compiled_cache[cache_key] = compiled
+         return compiled
+ 
+@@ -474,6 +477,8 @@ class MixedLogit:
+         return means, torch.stack(transformed, dim=1)
+ 
+     def _random_means(self, means: torch.Tensor, compiled: CompiledMixedUtility) -> torch.Tensor:
++        if not compiled.fixed_values.numel():
++            return means.index_select(0, compiled.random_beta_indices)
+         values = []
+         for random_index in range(len(compiled.distributions)):
+             if bool(compiled.random_is_fixed_beta[random_index]):
+@@ -508,9 +513,12 @@ class MixedLogit:
+         if not bool(availability.any(dim=1).all()):
+             raise ValueError("Every observation must have at least one available alternative.")
+         chosen_local = (data.chosen_row - data.obs_ptr[:-1]).reshape(-1, 1, 1)
+-        chosen_utility = utility_by_obs.gather(1, chosen_local.expand(-1, 1, utility_by_obs.shape[2])).squeeze(1)
+-        log_denom = torch.logsumexp(utility_by_obs.masked_fill(~availability, -torch.inf), dim=1)
+-        return (chosen_utility - log_denom) * data.weights.unsqueeze(1)
++        if not utility.is_cuda:
++            chosen = utility_by_obs.gather(1, chosen_local.expand(-1, 1, utility_by_obs.shape[2])).squeeze(1)
++            denom = torch.logsumexp(utility_by_obs.masked_fill(~availability, -torch.inf), dim=1)
++            return (chosen - denom) * data.weights.unsqueeze(1)
++        logp = torch.log_softmax(utility_by_obs.masked_fill(~availability, -torch.inf), dim=1)
++        return logp.gather(1, chosen_local.expand(-1, 1, utility_by_obs.shape[2])).squeeze(1) * data.weights.unsqueeze(1)
+ 
+     def _prob_per_obs_alt_draw(
+         self,
+@@ -543,6 +551,12 @@ class MixedLogit:
+         params: torch.Tensor,
+         compiled: CompiledMixedUtility,
+     ) -> torch.Tensor:
++        if (compiled.design.is_cuda and not compiled.fixed_values.numel()
++                and len(set(rc.name for rc in self.random_coefficients)) == len(self.random_coefficients)
++                and len(compiled.beta_names) <= 16 and compiled.distributions):
++            means, transformed = self._drawn_random_betas(params, compiled)
++            betas = means.expand(compiled.draws.size(0), -1).index_copy(1, compiled.random_beta_indices, transformed)
++            return compiled.design @ betas.T
+         means, transformed_betas = self._drawn_random_betas(params, compiled)
+         # Evaluate the contribution shared by all draws once. Only columns
+         # attached to random coefficients receive a draw-specific update.
+@@ -572,6 +586,9 @@ class MixedLogit:
+     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+         n_beta = len(compiled.beta_names)
+         means = params[:n_beta]
++        if len(compiled.free_names) == n_beta + len(compiled.sigma_names) + len(compiled.chol_offdiag_names):
++            end_sigmas = n_beta + len(compiled.sigma_names)
++            return means, params[n_beta:end_sigmas], params[end_sigmas:]
+         sigmas = compiled.sigma_fixed.clone()
+         free_count = int((~compiled.sigma_is_fixed).sum().detach().cpu())
+         if free_count:
+diff --git a/torchdcm/models/mnl.py b/torchdcm/models/mnl.py
+index b6d9a6c..14bf5e3 100644
+--- a/torchdcm/models/mnl.py
++++ b/torchdcm/models/mnl.py
+@@ -1,6 +1,7 @@
+ from __future__ import annotations
+ 
+ from dataclasses import dataclass
++from weakref import ref
+ from time import perf_counter
+ from typing import Literal
+ 
+@@ -27,6 +28,7 @@ class CompiledUtility:
+     fixed_design: torch.Tensor
+     choice_set_width: int | None
+     row_to_obs: torch.Tensor
++    valid_mask: tuple | None = None
+ 
+ 
+ class MultinomialLogit:
+@@ -53,6 +55,7 @@ class MultinomialLogit:
+         self.max_iter = max_iter
+         self.tolerance_grad = tolerance_grad
+         self.line_search_fn = line_search_fn
++        self._cache_sources = {}
+         self._compiled_cache: dict[int, CompiledUtility] = {}
+ 
+     @classmethod
+@@ -62,7 +65,7 @@ class MultinomialLogit:
+     def compile(self, data: ChoiceDataset) -> CompiledUtility:
+         data = data.to(device=self.device, dtype=self.dtype)
+         cache_key = id(data)
+-        if cache_key in self._compiled_cache:
++        if cache_key in self._compiled_cache and self._cache_sources[cache_key]() is data:
+             return self._compiled_cache[cache_key]
+ 
+         alt_to_code = {name: i for i, name in enumerate(data.alt_names)}
+@@ -75,27 +78,42 @@ class MultinomialLogit:
+         fixed_params = [p for p in params if p.fixed]
+         free_index = {p.name: i for i, p in enumerate(free_params)}
+         fixed_index = {p.name: i for i, p in enumerate(fixed_params)}
+-        design = torch.zeros((data.n_rows, len(free_params)), dtype=self.dtype, device=self.device)
+-        fixed_design = torch.zeros((data.n_rows, len(fixed_params)), dtype=self.dtype, device=self.device)
+-
+-        # Compilation turns named utility terms into dense row-by-parameter
+-        # tensors once. Optimizer iterations then require only matrix products.
+-        for alt_name, expr in self.spec.utilities.items():
+-            rows = data.alt_id == alt_to_code[alt_name]
+-            for term in expr.terms:
+-                values = (
+-                    torch.ones(data.n_rows, dtype=self.dtype, device=self.device)
+-                    if term.variable is None
+-                    else data.x_alt[term.variable].to(device=self.device, dtype=self.dtype)
+-                )
+-                contribution = term.multiplier * values
+-                if term.parameter.fixed:
+-                    # Fixed terms stay outside the differentiable parameter
+-                    # vector but still use the common utility path.
+-                    fixed_design[rows, fixed_index[term.parameter.name]] += contribution[rows]
+-                else:
+-                    design[rows, free_index[term.parameter.name]] += contribution[rows]
+-
++        # A generic linear utility on every alternative needs one stack,
++        # without any per-alternative advanced indexing or host transfers.
++        columns = _generic_columns(data, self.spec, free_params, fixed_params)
++        if columns is not None:
++            design = torch.stack(columns, dim=0).T
++            fixed_design = design.new_empty((data.n_rows, 0))
++        else:
++            design = torch.zeros((data.n_rows, len(free_params)), dtype=self.dtype, device=self.device)
++            fixed_design = torch.zeros((data.n_rows, len(fixed_params)), dtype=self.dtype, device=self.device)
++
++            # Compilation turns named utility terms into dense row-by-parameter
++            # tensors once. Optimizer iterations then require only matrix products.
++            for alt_name, expr in self.spec.utilities.items():
++                rows = data.alt_id == alt_to_code[alt_name]
++                for term in expr.terms:
++                    values = (
++                        torch.ones(data.n_rows, dtype=self.dtype, device=self.device)
++                        if term.variable is None
++                        else data.x_alt[term.variable].to(device=self.device, dtype=self.dtype)
++                    )
++                    contribution = term.multiplier * values
++                    if term.parameter.fixed:
++                        # Fixed terms stay outside the differentiable parameter
++                        # vector but still use the common utility path.
++                        fixed_design[rows, fixed_index[term.parameter.name]] += contribution[rows]
++                    else:
++                        design[rows, free_index[term.parameter.name]] += contribution[rows]
++
++        if data.device.type == "cuda" and design.is_contiguous() and 0 < design.size(1) <= 32:
++            design = design.T.contiguous().T
++        width = _balanced_width(data)
++        valid_mask = None
++        av = data.availability
++        if width and av.is_cuda and not av.is_inference():
++            if bool(av.view(data.n_obs, width).any(dim=1).all()):
++                valid_mask = (av, av._version)
+         compiled = CompiledUtility(
+             design=design,
+             free_names=[p.name for p in free_params],
+@@ -104,9 +122,11 @@ class MultinomialLogit:
+             free_initial=torch.as_tensor([p.init for p in free_params], dtype=self.dtype, device=self.device),
+             fixed_values=torch.as_tensor([p.init for p in fixed_params], dtype=self.dtype, device=self.device),
+             fixed_design=fixed_design,
+-            choice_set_width=_balanced_width(data),
++            choice_set_width=width,
++            valid_mask=valid_mask,
+             row_to_obs=_row_to_obs(data),
+         )
++        self._cache_sources[cache_key] = ref(data)
+         self._compiled_cache[cache_key] = compiled
+         return compiled
+ 
+@@ -133,12 +153,15 @@ class MultinomialLogit:
+             # evaluated by one vectorized log-sum-exp operation.
+             utility_by_obs = utility.reshape(data.n_obs, width)
+             availability = data.availability.reshape(data.n_obs, width)
+-            if not bool(availability.any(dim=1).all()):
++            checked = compiled.valid_mask
++            if (checked is None or checked[0] is not data.availability or checked[1] != data.availability._version) and not bool(availability.any(dim=1).all()):
+                 raise ValueError("Every observation must have at least one available alternative.")
+             chosen_local = (data.chosen_row - data.obs_ptr[:-1]).reshape(-1, 1)
+-            chosen_utility = utility_by_obs.gather(1, chosen_local).squeeze(1)
+-            log_denom = torch.logsumexp(utility_by_obs.masked_fill(~availability, -torch.inf), dim=1)
+-            return data.weights * (chosen_utility - log_denom)
++            if not utility.is_cuda:
++                chosen = utility_by_obs.gather(1, chosen_local).squeeze(1)
++                return data.weights * (chosen - torch.logsumexp(utility_by_obs.masked_fill(~availability, -torch.inf), dim=1))
++            logp = torch.log_softmax(utility_by_obs.masked_fill(~availability, -torch.inf), dim=1)
++            return data.weights * logp.gather(1, chosen_local).squeeze(1)
+ 
+         # Ragged data remain in row-pointer form. Segmented reductions avoid
+         # padding every observation to the largest choice set.
+@@ -371,3 +394,20 @@ def _cluster_meat(scores: torch.Tensor, cluster_codes: torch.Tensor) -> torch.Te
+         accum.append(scores[cluster_codes == code].sum(dim=0))
+     cluster_scores = torch.stack(accum)
+     return cluster_scores.T @ cluster_scores
++
++def _generic_columns(data, spec, free_params, fixed_params):
++    if (data.device.type != "cuda" or not free_params or fixed_params or
++            len(spec.utilities) != len(data.alt_names) or len(set(data.alt_names)) != len(data.alt_names)):
++        return None
++    expr = next(iter(spec.utilities.values()))
++    if len(expr.terms) != len(free_params) or any(e.terms != expr.terms for e in spec.utilities.values()):
++        return None
++    columns = []
++    for p, term in zip(free_params, expr.terms):
++        if term.parameter.name != p.name or term.variable is None or term.multiplier != 1:
++            return None
++        col = data.x_alt[term.variable]
++        if col.ndim != 1 or col.dtype != data.dtype or col.device != data.device:
++            return None
++        columns.append(col)
++    return columns
+diff --git a/torchdcm/models/nested_logit.py b/torchdcm/models/nested_logit.py
+index d52c7c7..bda0128 100644
+--- a/torchdcm/models/nested_logit.py
++++ b/torchdcm/models/nested_logit.py
+@@ -1,12 +1,14 @@
+ from __future__ import annotations
+ 
+ from dataclasses import dataclass
++from weakref import ref
+ from time import perf_counter
+ from typing import Literal
+ 
+ import torch
+ 
+ from torchdcm.data.choice_dataset import ChoiceDataset
++from torchdcm.models.mnl import _generic_columns
+ from torchdcm.models._optimization import (
+     TrackedLBFGS,
+     lbfgs_convergence_status,
+@@ -73,6 +75,7 @@ class NestedLogit:
+         self.tolerance_grad = tolerance_grad
+         self.line_search_fn = line_search_fn
+         self.lambda_min = lambda_min
++        self._cache_sources = {}
+         self._compiled_cache: dict[int, CompiledNestedUtility] = {}
+ 
+     @classmethod
+@@ -87,7 +90,7 @@ class NestedLogit:
+     def compile(self, data: ChoiceDataset) -> CompiledNestedUtility:
+         data = data.to(device=self.device, dtype=self.dtype)
+         cache_key = id(data)
+-        if cache_key in self._compiled_cache:
++        if cache_key in self._compiled_cache and self._cache_sources[cache_key]() is data:
+             return self._compiled_cache[cache_key]
+ 
+         alt_to_code = {name: i for i, name in enumerate(data.alt_names)}
+@@ -115,22 +118,29 @@ class NestedLogit:
+         fixed_params = [p for p in params if p.fixed]
+         free_index = {p.name: i for i, p in enumerate(free_params)}
+         fixed_index = {p.name: i for i, p in enumerate(fixed_params)}
+-        design = torch.zeros((data.n_rows, len(free_params)), dtype=self.dtype, device=self.device)
+-        fixed_design = torch.zeros((data.n_rows, len(fixed_params)), dtype=self.dtype, device=self.device)
+-
+-        for alt_name, expr in self.spec.utilities.items():
+-            rows = data.alt_id == alt_to_code[alt_name]
+-            for term in expr.terms:
+-                values = (
+-                    torch.ones(data.n_rows, dtype=self.dtype, device=self.device)
+-                    if term.variable is None
+-                    else data.x_alt[term.variable].to(device=self.device, dtype=self.dtype)
+-                )
+-                contribution = term.multiplier * values
+-                if term.parameter.fixed:
+-                    fixed_design[rows, fixed_index[term.parameter.name]] += contribution[rows]
+-                else:
+-                    design[rows, free_index[term.parameter.name]] += contribution[rows]
++        # A generic linear utility on every alternative needs one stack,
++        # without any per-alternative advanced indexing or host transfers.
++        columns = _generic_columns(data, self.spec, free_params, fixed_params)
++        if columns is not None:
++            design = torch.stack(columns, dim=0).T
++            fixed_design = design.new_empty((data.n_rows, 0))
++        else:
++            design = torch.zeros((data.n_rows, len(free_params)), dtype=self.dtype, device=self.device)
++            fixed_design = torch.zeros((data.n_rows, len(fixed_params)), dtype=self.dtype, device=self.device)
++
++            for alt_name, expr in self.spec.utilities.items():
++                rows = data.alt_id == alt_to_code[alt_name]
++                for term in expr.terms:
++                    values = (
++                        torch.ones(data.n_rows, dtype=self.dtype, device=self.device)
++                        if term.variable is None
++                        else data.x_alt[term.variable].to(device=self.device, dtype=self.dtype)
++                    )
++                    contribution = term.multiplier * values
++                    if term.parameter.fixed:
++                        fixed_design[rows, fixed_index[term.parameter.name]] += contribution[rows]
++                    else:
++                        design[rows, free_index[term.parameter.name]] += contribution[rows]
+ 
+         nest_id_by_alt = torch.as_tensor(
+             [nest_by_alt[alt] for alt in data.alt_names],
+@@ -170,6 +180,7 @@ class NestedLogit:
+             lambda_is_fixed=torch.as_tensor(lambda_is_fixed, dtype=torch.bool, device=self.device),
+             choice_set_width=_balanced_width(data),
+         )
++        self._cache_sources[cache_key] = ref(data)
+         self._compiled_cache[cache_key] = compiled
+         return compiled
+ 

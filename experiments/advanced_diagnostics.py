@@ -30,7 +30,7 @@ except ImportError:  # Support direct execution of scripts in experiments/.
 
 
 def _aligned_latent_params(params: dict[str, float]) -> dict[str, float]:
-    """Use the class ordering reported in the electronic companion."""
+    """Use the class ordering reported in Appendix C."""
     aligned = dict(params)
     if aligned["B_X_C1"] <= aligned["B_X_C2"]:
         return aligned
